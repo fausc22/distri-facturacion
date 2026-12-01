@@ -558,6 +558,13 @@ function AppHeader() {
                       >
                         Auditoría del Sistema
                       </MenuLink>
+                      <MenuLink 
+                        href="/edicion/WhatsAppEmpresa" 
+                        className="block py-2 px-4 text-sm whitespace-nowrap"
+                        requiresOnline={true}
+                      >
+                        WhatsApp empresa
+                      </MenuLink>
                     </>
                   )}
                 </motion.div>
@@ -884,6 +891,13 @@ function AppHeader() {
                           requiresOnline={true}
                         >
                           Auditoría del Sistema
+                        </MenuLink>
+                        <MenuLink 
+                          href="/edicion/WhatsAppEmpresa" 
+                          className="block py-2 px-4 hover:bg-blue-600 text-white"
+                          requiresOnline={true}
+                        >
+                          WhatsApp empresa
                         </MenuLink>
                       </>
                     )}

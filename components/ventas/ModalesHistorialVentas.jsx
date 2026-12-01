@@ -3,7 +3,15 @@ import { toast } from 'react-hot-toast';
 import { MdDeleteForever, MdExpandMore, MdExpandLess, MdRemoveRedEye } from "react-icons/md";
 import { ModalPDFUniversal, BotonGenerarPDFUniversal } from '../shared/ModalPDFUniversal';
 import { ModalDetalleCAE } from './ModalDetalleCAE';
+import EnviarComprobanteSheet from './EnviarComprobanteSheet';
 import { formatearMoneda } from '../../utils/formatearMoneda';
+
+function esFacturaEnviable(venta) {
+  if (!venta) return false;
+  const tipoDoc = String(venta.tipo_doc || 'FACTURA').trim().toUpperCase();
+  if (tipoDoc === 'NOTA_CREDITO' || tipoDoc === 'NOTA_DEBITO') return false;
+  return true;
+}
 
 // Función helper para formatear fechas
 const formatearFecha = (fecha) => {
@@ -513,6 +521,7 @@ export function ModalDetalleVenta({
 }) {
   const [clienteExpandido, setClienteExpandido] = useState(false);
   const [mostrarModalCAE, setMostrarModalCAE] = useState(false);
+  const [mostrarEnviar, setMostrarEnviar] = useState(false);
   const [ventaActual, setVentaActual] = useState(venta);
 
   // Actualizar venta actual cuando cambia la prop
@@ -553,6 +562,13 @@ export function ModalDetalleVenta({
         const ventaActualizada = await onRecargarVenta(ventaId);
         if (ventaActualizada) {
           setVentaActual(ventaActualizada);
+          const tipoF = String(ventaActualizada.tipo_f || '').toUpperCase();
+          const caeOk = Boolean(ventaActualizada.cae_id) &&
+            String(ventaActualizada.cae_resultado || 'A').toUpperCase() === 'A';
+          if ((tipoF === 'A' || tipoF === 'B') && caeOk && esFacturaEnviable(ventaActualizada)) {
+            const abrir = window.confirm('CAE autorizado. ¿Querés enviar la factura ahora?');
+            if (abrir) setMostrarEnviar(true);
+          }
         }
       }
     }
@@ -606,7 +622,7 @@ export function ModalDetalleVenta({
             </div>
               
             {/* BOTONES DE ACCIÓN MEJORADOS - Todos del mismo tamaño */}
-            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
               <BotonGenerarPDFUniversal
                 onGenerar={onImprimirFacturaIndividual}
                 loading={generandoPDF}
@@ -619,6 +635,17 @@ export function ModalDetalleVenta({
                 icono="🖨️"
                 className="bg-blue-600 hover:bg-blue-700 w-full h-12"
               />
+
+              {esFacturaEnviable(ventaActual) && (
+                <button
+                  type="button"
+                  onClick={() => setMostrarEnviar(true)}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-sm sm:text-base font-semibold px-4 py-3 rounded-lg transition-colors w-full flex items-center justify-center gap-2 h-12"
+                >
+                  <span>📨</span>
+                  <span>Enviar</span>
+                </button>
+              )}
               
               <BotonCAE
                 venta={ventaActual}
@@ -663,6 +690,12 @@ export function ModalDetalleVenta({
         mostrar={mostrarModalCAE}
         venta={ventaActual}
         onCerrar={() => setMostrarModalCAE(false)}
+      />
+
+      <EnviarComprobanteSheet
+        abierto={mostrarEnviar}
+        onCerrar={() => setMostrarEnviar(false)}
+        ventaId={ventaActual?.id}
       />
     </>
   );

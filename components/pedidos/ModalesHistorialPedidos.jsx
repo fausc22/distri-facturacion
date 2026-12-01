@@ -13,6 +13,7 @@ import { ModalFacturacion } from './ModalFacturacion';
 import ModalBase from '../common/ModalBase';
 import LoadingButton from '../common/LoadingButton';
 import LoadingSpinner from '../common/LoadingSpinner';
+import EnviarComprobanteSheet from '../ventas/EnviarComprobanteSheet';
 import { Z_INDEX } from '../../constants/zIndex';
 import { roundFacturacion, resolvePorcentajeIva } from '../../utils/rounding';
 
@@ -1560,6 +1561,7 @@ export function ModalDetallePedido({
 }) {
   const [clienteExpandido, setClienteExpandido] = useState(false);
   const [productosExpandidos, setProductosExpandidos] = useState(false);
+  const [mostrarEnviar, setMostrarEnviar] = useState(false);
   const productosScrollRef = useRef(null);
 
   const { user } = useAuth();
@@ -1802,6 +1804,16 @@ export function ModalDetallePedido({
                 className="bg-blue-600 hover:bg-blue-700 text-white text-xs sm:text-sm font-medium px-2 py-2 rounded-md transition-colors flex items-center justify-center h-9 sm:h-10"
               />
 
+              {isPedidoFacturado && !isPedidoAnulado && String(pedido?.estado || '') === 'Facturado' && (
+                <button
+                  type="button"
+                  onClick={() => setMostrarEnviar(true)}
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium px-2 py-2 rounded-md transition-colors flex items-center justify-center h-9 sm:h-10"
+                >
+                  📨 Enviar
+                </button>
+              )}
+
               {esGerente && !isPedidoFacturado && !isPedidoAnulado && (
                 <button
                   onClick={() => onCambiarEstado('Anulado')}
@@ -1831,6 +1843,12 @@ export function ModalDetallePedido({
         onCompartir={onCompartirPDF}
         onCerrar={onCerrarModalPDF}
         zIndex={Z_INDEX.MODAL_NESTED}
+      />
+
+      <EnviarComprobanteSheet
+        abierto={mostrarEnviar}
+        onCerrar={() => setMostrarEnviar(false)}
+        pedidoId={pedido?.id}
       />
     </>
   );
