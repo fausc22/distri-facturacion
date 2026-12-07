@@ -86,6 +86,8 @@ export function useGenerarListados() {
       url: `/listados/generarpdf-reporte-fletes`,
       method: 'POST',
       data: {
+        mes: desde,
+        anio: anioD,
         mesDesde: desde,
         anioDesde: anioD,
         mesHasta: hasta,
