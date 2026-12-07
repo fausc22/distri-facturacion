@@ -1,16 +1,5 @@
 import { create } from 'zustand';
-
-function periodoFletesInicial() {
-  const hoy = new Date();
-  const fin = new Date(hoy.getFullYear(), hoy.getMonth() - 1, 1);
-  const inicio = new Date(fin.getFullYear(), fin.getMonth() - 2, 1);
-  return {
-    mesDesde: String(inicio.getMonth() + 1),
-    anioDesde: String(inicio.getFullYear()),
-    mesHasta: String(fin.getMonth() + 1),
-    anioHasta: String(fin.getFullYear()),
-  };
-}
+import { periodoFletesPorDefecto } from '../utils/periodoFletes';
 
 const initialFiltros = {
   desde: '',
@@ -28,7 +17,7 @@ export const useListadosUIStore = create((set) => ({
   setLibroIva: (partial) =>
     set((s) => ({ libroIva: { ...s.libroIva, ...partial } })),
 
-  fletes: periodoFletesInicial(),
+  fletes: periodoFletesPorDefecto(),
   setFletes: (partial) =>
     set((s) => ({ fletes: { ...s.fletes, ...partial } })),
 

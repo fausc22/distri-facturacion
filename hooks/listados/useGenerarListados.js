@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { axiosAuth } from '../../utils/apiClient';
 import { useGenerarPDFUniversal } from '../shared/useGenerarPDFUniversal';
+import { armarSolicitudFletes } from '../../utils/periodoFletes';
 
 export function useGenerarListados() {
   // Hook unificado para PDFs
@@ -51,55 +52,25 @@ export function useGenerarListados() {
     return await generarPDF(apiCall, configuracion);
   };
 
-  // Listado de fletes entre dos meses, inclusive.
-  const generarPdfReporteFletes = async ({ mesDesde, anioDesde, mesHasta, anioHasta }) => {
-    const desde = parseInt(mesDesde, 10);
-    const anioD = parseInt(anioDesde, 10);
-    const hasta = parseInt(mesHasta, 10);
-    const anioH = parseInt(anioHasta, 10);
-
-    if (!desde || !anioD || !hasta || !anioH) {
-      toast.error('Debe seleccionar el mes de inicio y el mes de fin.');
+  // Listado de fletes: un año y un rango de meses dentro de ese año (mismo mes = solo ese mes).
+  const generarPdfReporteFletes = async (periodo) => {
+    const solicitud = armarSolicitudFletes(periodo || {});
+    if (solicitud.error) {
+      toast.error(solicitud.error);
       return false;
     }
-
-    const indiceDesde = anioD * 12 + desde;
-    const indiceHasta = anioH * 12 + hasta;
-    if (indiceHasta < indiceDesde) {
-      toast.error('El mes final es anterior al mes inicial.');
-      return false;
-    }
-    if (indiceHasta - indiceDesde + 1 > 12) {
-      toast.error('El período no puede superar 12 meses.');
-      return false;
-    }
-
-    const mesesNombres = [
-      'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
-      'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
-    ];
-    const etiqueta = indiceDesde === indiceHasta
-      ? `${mesesNombres[desde - 1]} ${anioD}`
-      : `${mesesNombres[desde - 1]} ${anioD} a ${mesesNombres[hasta - 1]} ${anioH}`;
 
     const apiCall = () => axiosAuth({
       url: `/listados/generarpdf-reporte-fletes`,
       method: 'POST',
-      data: {
-        mes: desde,
-        anio: anioD,
-        mesDesde: desde,
-        anioDesde: anioD,
-        mesHasta: hasta,
-        anioHasta: anioH
-      },
+      data: solicitud.data,
       responseType: 'blob'
     });
 
     const configuracion = {
-      nombreArchivo: `Listado_Fletes_${anioD}-${String(desde).padStart(2, '0')}_a_${anioH}-${String(hasta).padStart(2, '0')}.pdf`,
+      nombreArchivo: solicitud.nombreArchivo,
       titulo: 'Listado de Fletes Generado',
-      subtitulo: `Listado de Fletes - ${etiqueta}`,
+      subtitulo: `Listado de Fletes - ${solicitud.etiqueta}`,
       mensajeError: 'Error al generar el listado de fletes'
     };
 
