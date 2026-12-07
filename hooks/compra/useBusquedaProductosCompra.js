@@ -1,30 +1,28 @@
 import { useState } from 'react';
+import { fetchAuth } from '../../utils/apiClient';
 
-
-import { axiosAuth, fetchAuth } from '../../utils/apiClient';
-  
+/**
+ * Búsqueda de productos para la compra.
+ * `fresh=1` evita la caché de 2 minutos del listado: el costo/precio cambian con cada compra
+ * y el formulario no debe mostrar valores viejos.
+ */
 export function useProductoSearchCompra() {
   const [busqueda, setBusqueda] = useState('');
   const [resultados, setResultados] = useState([]);
-  const [productoSeleccionado, setProductoSeleccionado] = useState(null);
-  const [cantidad, setCantidad] = useState(1);
-  const [precioCosto, setPrecioCosto] = useState(0);
-  const [precioVenta, setPrecioVenta] = useState(0);
-  const [subtotal, setSubtotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [mostrarModal, setMostrarModal] = useState(false);
 
   const buscarProducto = async () => {
-    if (!busqueda.trim()) return;
+    const termino = busqueda.trim();
+    if (!termino) return;
 
     setLoading(true);
+    setMostrarModal(true);
     try {
-      const data = await fetchAuth(`/productos/buscar-producto?search=${encodeURIComponent(busqueda)}`);
-      
-
-      
-      setResultados(data.data);
-      setMostrarModal(true);
+      const data = await fetchAuth(
+        `/productos/buscar-producto?search=${encodeURIComponent(termino)}&fresh=1`
+      );
+      setResultados(Array.isArray(data?.data) ? data.data : []);
     } catch (error) {
       console.error('Error al buscar producto:', error);
       setResultados([]);
@@ -33,39 +31,9 @@ export function useProductoSearchCompra() {
     }
   };
 
-  const seleccionarProducto = (producto) => {
-    setProductoSeleccionado(producto);
-    setCantidad(1);
-    setPrecioCosto(producto.costo || 0);
-    setPrecioVenta(producto.precio || 0);
-    calcularSubtotal(1, producto.costo || 0);
-    setMostrarModal(false);
-  };
-
-  const calcularSubtotal = (cant = cantidad, costo = precioCosto) => {
-    const subtotalCalculado = parseFloat(Number(cant * costo).toFixed(2));
-    setSubtotal(subtotalCalculado);
-  };
-
-  const actualizarCantidad = (nuevaCantidad) => {
-    const cantidadValida = Math.max(1, nuevaCantidad);
-    setCantidad(cantidadValida);
-    calcularSubtotal(cantidadValida, precioCosto);
-  };
-
-  const actualizarPrecioCosto = (nuevoPrecio) => {
-    const precioValido = Math.max(0, nuevoPrecio);
-    setPrecioCosto(precioValido);
-    calcularSubtotal(cantidad, precioValido);
-  };
-
-  const limpiarSeleccion = () => {
-    setProductoSeleccionado(null);
-    setCantidad(1);
-    setPrecioCosto(0);
-    setPrecioVenta(0);
-    setSubtotal(0);
+  const limpiarBusqueda = () => {
     setBusqueda('');
+    setResultados([]);
     setMostrarModal(false);
   };
 
@@ -73,19 +41,10 @@ export function useProductoSearchCompra() {
     busqueda,
     setBusqueda,
     resultados,
-    productoSeleccionado,
-    cantidad,
-    precioCosto,
-    precioVenta,
-    subtotal,
     loading,
     mostrarModal,
     setMostrarModal,
     buscarProducto,
-    seleccionarProducto,
-    actualizarCantidad,
-    actualizarPrecioCosto,
-    setPrecioVenta,
-    limpiarSeleccion
+    limpiarBusqueda,
   };
 }

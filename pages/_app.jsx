@@ -14,6 +14,7 @@ import OfflineGuard from '../components/OfflineGuard';
 import PublicLayout from '../components/PublicLayout';
 import AppErrorBoundary from '../components/AppErrorBoundary';
 import { Z_INDEX } from '../constants/zIndex';
+import { hayGastosPendientesLocal } from '../utils/gastosOfflineDB';
 
 function MyApp({ Component, pageProps }) {
   const router = useRouter();
@@ -58,14 +59,17 @@ function MyApp({ Component, pageProps }) {
 
     if (!isPWA) return;
 
-    const PRECACHE_KEY = 'vertimar_precarga_completa_v3';
+    // v4: agrega /compras/RegistrarGasto (gastos offline). Subir la versión fuerza la precarga una vez.
+    const PRECACHE_KEY = 'vertimar_precarga_completa_v4';
     const PRECACHE_LEGACY_KEYS = [
       'vertimar_precarga_completa',
       'vertimar_precarga_completa_v2',
+      'vertimar_precarga_completa_v3',
     ];
     const RUTAS_CRITICAS = [
       '/ventas/RegistrarPedido',
       '/ventas/HistorialPedidosOffline',
+      '/compras/RegistrarGasto',
       '/inicio',
       '/login',
       '/',
@@ -142,13 +146,24 @@ function MyApp({ Component, pageProps }) {
         }
       })();
 
+      // Gastos guardados en el teléfono (IndexedDB; el contador espejo está en localStorage)
+      // y compra a medias del gerente (borrador por usuario).
+      const tieneGastosPendientes = hayGastosPendientesLocal();
+      const tieneBorradorCompra = (() => {
+        try {
+          return Object.keys(localStorage).some((k) => k.startsWith('vertimar_compra_borrador:'));
+        } catch (_) {
+          return false;
+        }
+      })();
+
       // Nunca auto-reload si hay borrador o cola offline: preservar datos locales
-      if (tieneBorradorPedido || tienePedidosPendientes) {
+      if (tieneBorradorPedido || tienePedidosPendientes || tieneGastosPendientes || tieneBorradorCompra) {
         console.log(
           '🔄 Service Worker actualizado; hay borrador/cola offline — sin auto-reload'
         );
         toast(
-          'Hay una actualización de la app. Terminá el pedido o sincronizá pendientes, luego usá "Actualizar PWA".',
+          'Hay una actualización de la app. Terminá lo que estás cargando o sincronizá pendientes (pedidos, gastos), luego usá "Actualizar PWA".',
           { duration: 5000, icon: '🔄' }
         );
         return;

@@ -98,6 +98,7 @@ const tabs = [
   ['gerencial', 'Reporte Gerencial'],
   ['ventas', 'Análisis de Ventas'],
   ['resultado', 'Facturación y egresos'],
+  ['rentabilidad', 'Rentabilidad'],
   ['financiero', 'Movimientos de fondos'],
   ['productos', 'Análisis de Productos'],
   ['consulta', 'Consulta comercial'],
@@ -158,6 +159,219 @@ function ReportTable({ title, data, columns, onRowClick, note }) {
         onRowClick={onRowClick}
       />
     </PanelCard>
+  );
+}
+
+const FUENTE_COSTO_LABEL = {
+  COMPRA: 'Compras',
+  FICHA: 'Ficha (estimado)',
+  MIXTO: 'Mixto',
+  SIN_COSTO: 'Sin costo',
+  NO_ATRIBUIBLE: 'No atribuible',
+};
+const pctText = (value) => (value == null ? '—' : `${value}%`);
+const pctColumn = (key, label) => ({
+  accessorKey: key,
+  header: label,
+  cell: ({ row }) => (
+    <span className="whitespace-nowrap tabular-nums">
+      {pctText(row.original[key])}
+    </span>
+  ),
+  sortingFn: (a, b) =>
+    Number(a.original[key] ?? -Infinity) - Number(b.original[key] ?? -Infinity),
+});
+
+/** Rentabilidad: costo de la última compra vs. ventas, cobertura y resultado tras gastos. */
+function RentabilidadView({ data }) {
+  const r = data.rentabilidad;
+  if (!r) {
+    return (
+      <PanelCard title="Rentabilidad">
+        <p className="text-sm text-muted-foreground">
+          Esta versión del reporte no incluye rentabilidad. Actualizá la consulta
+          para recalcularla.
+        </p>
+      </PanelCard>
+    );
+  }
+  const parcial = r.utilidad_total == null;
+  const cobertura = r.cobertura;
+  const filasOrigen = [
+    {
+      origen: 'Verificado (compras al proveedor)',
+      neto: r.verificado.neto,
+      costo: r.verificado.costo,
+      ganancia: r.verificado.ganancia,
+      margen: r.verificado.margen,
+      lineas: r.verificado.lineas,
+      cobertura: cobertura.importe_verificado,
+    },
+    {
+      origen: 'Estimado (costo actual de ficha)',
+      neto: r.estimado.neto,
+      costo: r.estimado.costo,
+      ganancia: r.estimado.ganancia,
+      margen: r.estimado.margen,
+      lineas: r.estimado.lineas,
+      cobertura: cobertura.importe_estimado,
+    },
+    {
+      origen: 'Sin costo (sin compra ni costo de ficha)',
+      neto: r.sin_costo.neto,
+      costo: null,
+      ganancia: null,
+      margen: null,
+      lineas: r.sin_costo.lineas,
+      cobertura: cobertura.importe_sin_costo,
+    },
+    {
+      origen: 'No atribuible a productos (fletes, notas)',
+      neto: r.no_atribuible.neto,
+      costo: null,
+      ganancia: null,
+      margen: null,
+      lineas: r.no_atribuible.lineas,
+      cobertura: null,
+    },
+  ];
+  const productos = (data.productos || []).filter(
+    (p) => p.fuente_costo && p.fuente_costo !== 'NO_ATRIBUIBLE'
+  );
+  return (
+    <>
+      {parcial && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+        >
+          <strong>Resultado parcial: no se informa utilidad total.</strong>{' '}
+          Solo {pctText(cobertura.importe_verificado ?? '0.0')} del importe de
+          productos vendidos tiene costo verificado por una compra al proveedor.
+          El resto es estimado, no tiene costo o no es atribuible a productos.
+        </div>
+      )}
+      <Metrics
+        items={[
+          {
+            label: 'Ganancia bruta verificada',
+            value: r.ganancia_bruta_verificada,
+            note: `Margen ${pctText(r.verificado.margen)} sobre ventas netas con costo de compra`,
+          },
+          {
+            label: 'Ganancia con estimación',
+            value: r.ganancia_bruta_con_estimacion,
+            note: 'Suma lo estimado con costo actual de ficha',
+          },
+          {
+            label: 'Gastos operativos',
+            value: r.gastos,
+            note: 'Gastos registrados en el período',
+          },
+          {
+            label: parcial ? 'Resultado parcial tras gastos' : 'Utilidad del período',
+            value: parcial
+              ? r.resultado_tras_gastos_verificado
+              : r.utilidad_total,
+            note: parcial
+              ? 'Ganancia verificada menos gastos; no es la utilidad total'
+              : 'Ganancia bruta verificada menos gastos',
+          },
+        ]}
+      />
+      <Metrics
+        items={[
+          {
+            label: 'Importe con costo verificado',
+            value: pctText(cobertura.importe_verificado),
+            raw: true,
+            note: `${r.verificado.lineas} líneas · ${r.verificado.unidades} unidades`,
+          },
+          {
+            label: 'Importe estimado (ficha)',
+            value: pctText(cobertura.importe_estimado),
+            raw: true,
+            note: `${r.estimado.lineas} líneas · ${r.estimado.unidades} unidades`,
+          },
+          {
+            label: 'Importe sin costo',
+            value: pctText(cobertura.importe_sin_costo),
+            raw: true,
+            note: `${r.sin_costo.lineas} líneas · ${r.sin_costo.unidades} unidades`,
+          },
+          {
+            label: 'Líneas verificadas',
+            value: pctText(cobertura.lineas_verificadas),
+            raw: true,
+            note: `Unidades verificadas: ${pctText(cobertura.unidades_verificadas)}`,
+          },
+        ]}
+      />
+      {(r.advertencias || []).length > 0 && (
+        <PanelCard title="Advertencias de cobertura">
+          <ul className="list-disc space-y-1 pl-5 text-sm">
+            {r.advertencias.map((w) => (
+              <li key={w}>{w}</li>
+            ))}
+          </ul>
+        </PanelCard>
+      )}
+      <ReportTable
+        title="Origen del costo"
+        note="Cada margen indica qué costo usó. Solo el verificado proviene de una compra registrada al proveedor."
+        data={filasOrigen}
+        columns={[
+          column('origen', 'Origen del costo'),
+          column('lineas', 'Líneas'),
+          column('neto', 'Ventas netas (sin IVA)', true),
+          column('costo', 'Costo', true),
+          column('ganancia', 'Ganancia bruta', true),
+          pctColumn('margen', 'Margen'),
+          pctColumn('cobertura', '% del importe'),
+        ]}
+      />
+      <ReportTable
+        title="Rentabilidad por producto"
+        note="Margen = ganancia / ventas netas sin IVA. 'Compras' usa el último costo de compra anterior o igual a cada venta; 'Ficha' es una estimación con el costo actual del producto."
+        data={productos}
+        columns={[
+          column('nombre', 'Producto'),
+          column('unidad', 'Unidad'),
+          column('cantidad', 'Cantidad'),
+          column('neto', 'Ventas netas', true),
+          {
+            accessorKey: 'fuente_costo',
+            header: 'Costo usado',
+            cell: ({ row }) =>
+              FUENTE_COSTO_LABEL[row.original.fuente_costo] ||
+              row.original.fuente_costo,
+          },
+          column('ganancia_verificada', 'Ganancia verificada', true),
+          pctColumn('margen_verificado', 'Margen verificado'),
+          column('ganancia_estimada', 'Ganancia estimada', true),
+          pctColumn('margen_estimado', 'Margen estimado'),
+          column('neto_sin_costo', 'Ventas sin costo', true),
+        ]}
+      />
+      <ReportTable
+        title="Gastos operativos por categoría"
+        data={r.gastos_por_categoria || []}
+        columns={[
+          column('nombre', 'Categoría'),
+          column('cantidad', 'Cantidad'),
+          column('monto', 'Importe', true),
+        ]}
+      />
+      <PanelCard title="Cómo se calcula">
+        <p className="text-sm text-muted-foreground">{r.criterio}</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Descuentos o redondeos de cabecera por{' '}
+          <strong>{formatReportMoney(r.ajuste_cabeceras)}</strong> no se distribuyen
+          a productos. Las compras de mercadería no se restan como gasto: su costo ya
+          está en el margen.
+        </p>
+      </PanelCard>
+    </>
   );
 }
 
@@ -791,6 +1005,7 @@ export default function FinancialReportsV2() {
                   {
                     label: 'Diferencia',
                     value: data.resultado.diferencia,
+                    note: 'Facturación menos compras y gastos: no es utilidad. Ver pestaña Rentabilidad.',
                   },
                 ]}
               />
@@ -817,6 +1032,7 @@ export default function FinancialReportsV2() {
               />
             </>
           )}
+          {tab === 'rentabilidad' && <RentabilidadView data={data} />}
           {tab === 'financiero' && (
             <>
               <Metrics

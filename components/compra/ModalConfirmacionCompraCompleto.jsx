@@ -1,112 +1,119 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import toast from '@/components/shared/toast';
 import { FormModal } from '@/components/shared/FormModal';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { LoadingState } from '@/components/shared/StateViews';
 import { useCuentasSimple } from '@/hooks/compra/useCuentasSimple';
-import { useZodForm } from '@/hooks/forms/useZodForm';
-import { compraConfirmacionSchema } from '@/lib/formSchemas';
-import FormFieldError from '@/components/shared/FormFieldError';
+import { formatearMoneda } from '@/utils/formatearMoneda';
+import {
+  calcularTotalesCarrito,
+  fechaLocalISO,
+  listarCambiosCatalogo,
+  parseNumeroInput,
+} from '@/utils/compraCalculo';
 
-export function ModalConfirmacionCompraCompleto({ 
-  mostrar, 
-  onClose, 
-  proveedor, 
-  productos, 
-  totalInicial,
+const claveCuenta = (userId) => `vertimar_compra_ultima_cuenta:${userId ?? 'anon'}`;
+
+function leerUltimaCuenta(userId) {
+  try {
+    return localStorage.getItem(claveCuenta(userId)) || '';
+  } catch {
+    return '';
+  }
+}
+
+function guardarUltimaCuenta(userId, cuentaId) {
+  try {
+    localStorage.setItem(claveCuenta(userId), String(cuentaId));
+  } catch {
+    /* sin storage: no pasa nada */
+  }
+}
+
+/**
+ * Confirmación de compra.
+ * - Subtotal y total son de solo lectura: salen de los renglones (el servidor los vuelve a calcular).
+ * - El IVA arranca con la alícuota de cada producto y se puede corregir para igualar la factura.
+ * - Muestra qué cambia en el catálogo (costo y precio de venta) antes de confirmar.
+ */
+export function ModalConfirmacionCompraCompleto({
+  mostrar,
+  onClose,
+  proveedor,
+  productos,
+  ivaManual,
+  onIvaManualChange,
   onConfirmarCompra,
-  loading = false
+  userId,
+  loading = false,
 }) {
   const [cuentaSeleccionada, setCuentaSeleccionada] = useState('');
-  const [subtotalSinIva, setSubtotalSinIva] = useState(0);
-  const [ivaTotal, setIvaTotal] = useState(0);
-  const [totalConIva, setTotalConIva] = useState(0);
+  const [fecha, setFecha] = useState(fechaLocalISO());
+  const [comprobante, setComprobante] = useState('');
   const [actualizarStock, setActualizarStock] = useState(true);
   const [observaciones, setObservaciones] = useState('');
+  const [ivaTexto, setIvaTexto] = useState('');
 
   const { cuentas, cargarCuentas, loadingCuentas } = useCuentasSimple(mostrar);
-  const { register, setValue, trigger, formState } = useZodForm({
-    schema: compraConfirmacionSchema,
-    defaultValues: {
-      cuentaSeleccionada: '',
-      subtotalSinIva: 0,
-      ivaTotal: 0,
-      totalConIva: 0,
-      actualizarStock: true,
-      observaciones: '',
-    },
-  });
 
-  useEffect(() => {
-    if (mostrar && productos && productos.length > 0) {
-      // Calcular totales iniciales desde los productos
-      const subtotal = productos.reduce((acc, prod) => acc + (Number(prod.subtotal) || 0), 0);
-      const iva = subtotal * 0.21; // IVA del 21%
-      const total = subtotal + iva;
-
-      setSubtotalSinIva(subtotal);
-      setIvaTotal(iva);
-      setTotalConIva(total);
-      setValue('subtotalSinIva', subtotal);
-      setValue('ivaTotal', iva);
-      setValue('totalConIva', total);
-    }
-  }, [mostrar, productos, setValue]);
+  const totales = useMemo(() => calcularTotalesCarrito(productos, ivaManual), [productos, ivaManual]);
+  const cambios = useMemo(() => listarCambiosCatalogo(productos), [productos]);
 
   useEffect(() => {
     if (mostrar) {
+      setFecha(fechaLocalISO());
+      setIvaTexto(ivaManual === null || ivaManual === undefined ? '' : String(ivaManual));
       cargarCuentas();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mostrar]);
 
-  const actualizarMontos = (campo, valor) => {
-    const numeroValor = parseFloat(valor) || 0;
-    switch (campo) {
-      case 'subtotal':
-        setSubtotalSinIva(numeroValor);
-        const nuevoIva = numeroValor * 0.21;
-        setIvaTotal(nuevoIva);
-        setTotalConIva(numeroValor + nuevoIva);
-        setValue('subtotalSinIva', numeroValor);
-        setValue('ivaTotal', nuevoIva);
-        setValue('totalConIva', numeroValor + nuevoIva);
-        break;
-      case 'iva':
-        setIvaTotal(numeroValor);
-        setTotalConIva(subtotalSinIva + numeroValor);
-        setValue('ivaTotal', numeroValor);
-        setValue('totalConIva', subtotalSinIva + numeroValor);
-        break;
-      case 'total':
-        setTotalConIva(numeroValor);
-        const proporcionIva = ivaTotal / (subtotalSinIva + ivaTotal) || 0.21;
-        const nuevoIvaCalculado = numeroValor * proporcionIva;
-        const nuevoSubtotal = numeroValor - nuevoIvaCalculado;
-        setSubtotalSinIva(nuevoSubtotal);
-        setIvaTotal(nuevoIvaCalculado);
-        setValue('totalConIva', numeroValor);
-        setValue('subtotalSinIva', nuevoSubtotal);
-        setValue('ivaTotal', nuevoIvaCalculado);
-        break;
-      default:
-        break;
+  // Cuenta recordada por usuario: solo se preselecciona si sigue existiendo.
+  useEffect(() => {
+    if (!mostrar || cuentaSeleccionada || cuentas.length === 0) return;
+    const recordada = leerUltimaCuenta(userId);
+    if (recordada && cuentas.some((c) => String(c.id) === recordada)) {
+      setCuentaSeleccionada(recordada);
     }
+  }, [mostrar, cuentas, cuentaSeleccionada, userId]);
+
+  const handleIvaChange = (texto) => {
+    setIvaTexto(texto);
+    if (texto.trim() === '') {
+      onIvaManualChange(null);
+      return;
+    }
+    const n = parseNumeroInput(texto);
+    if (Number.isFinite(n) && n >= 0) onIvaManualChange(n);
+  };
+
+  const restablecerIva = () => {
+    setIvaTexto('');
+    onIvaManualChange(null);
   };
 
   const handleConfirmar = async () => {
-    const isValid = await trigger();
-    if (!isValid) {
-      toast.error('Revise los campos obligatorios antes de confirmar');
-      return;
-    }
+    if (loading) return;
     if (!cuentaSeleccionada) {
       toast.error('Debe seleccionar una cuenta de origen para el egreso');
       return;
     }
-
-    if (totalConIva <= 0) {
+    if (!fecha) {
+      toast.error('Indique la fecha de la compra');
+      return;
+    }
+    if (fecha > fechaLocalISO()) {
+      toast.error('La fecha de la compra no puede ser futura');
+      return;
+    }
+    if (totales.total <= 0) {
       toast.error('El total debe ser mayor a cero');
+      return;
+    }
+    if (ivaTexto.trim() !== '' && !Number.isFinite(parseNumeroInput(ivaTexto))) {
+      toast.error('El IVA ingresado no es un número válido');
       return;
     }
 
@@ -114,36 +121,29 @@ export function ModalConfirmacionCompraCompleto({
       proveedor_id: proveedor.id,
       proveedor_nombre: proveedor.nombre,
       proveedor_cuit: proveedor.cuit,
-      total: totalConIva.toFixed(2),
-      subtotal: subtotalSinIva.toFixed(2),
-      iva_total: ivaTotal.toFixed(2),
-      fecha: new Date().toISOString().slice(0, 10),
-      productos: productos,
+      subtotal: totales.subtotal,
+      iva_total: totales.iva,
+      total: totales.total,
+      fecha,
+      productos: productos.map((p) => ({
+        id: p.id,
+        nombre: p.nombre,
+        unidad_medida: p.unidad_medida,
+        cantidad: Number(p.cantidad),
+        precio_costo: Number(p.precio_costo),
+        precio_venta: Number(p.precio_venta) > 0 ? Number(p.precio_venta) : undefined,
+      })),
       cuentaId: cuentaSeleccionada,
-      actualizarStock: actualizarStock,
-      observaciones: observaciones || 'Compra registrada desde sistema'
+      actualizarStock,
+      comprobante_numero: comprobante.trim() || undefined,
+      observaciones: observaciones.trim() || undefined,
     };
 
     const resultado = await onConfirmarCompra(datosCompra);
-
     if (resultado === true || resultado?.success) {
-      limpiarFormulario();
+      guardarUltimaCuenta(userId, cuentaSeleccionada);
       onClose();
     }
-  };
-
-  const limpiarFormulario = () => {
-    setCuentaSeleccionada('');
-    setSubtotalSinIva(0);
-    setIvaTotal(0);
-    setTotalConIva(0);
-    setActualizarStock(true);
-    setObservaciones('');
-  };
-
-  const handleClose = () => {
-    limpiarFormulario();
-    onClose();
   };
 
   if (!mostrar) return null;
@@ -151,28 +151,25 @@ export function ModalConfirmacionCompraCompleto({
   return (
     <FormModal
       open={mostrar}
-      onOpenChange={(open) => !open && handleClose()}
-      title={`Confirmar Compra - ${proveedor?.nombre}`}
+      onOpenChange={(open) => !open && !loading && onClose()}
+      title={`Confirmar compra - ${proveedor?.nombre}`}
       size="xl"
-      submitLabel={loading ? 'Procesando...' : 'Confirmar Compra'}
-      cancelLabel="Cancelar"
+      submitLabel="Confirmar compra"
+      cancelLabel="Volver a editar"
       loading={loading}
-      disableSubmit={!cuentaSeleccionada || totalConIva <= 0}
+      disableSubmit={!cuentaSeleccionada || totales.total <= 0}
       onSubmit={handleConfirmar}
     >
-      <div className="space-y-6">
-        <div className="rounded-lg border bg-blue-50/50 p-4">
-          <h3 className="mb-2 font-semibold">Información del Proveedor</h3>
-          <div className="grid gap-2 text-sm sm:grid-cols-2">
-            <div>
-              <span className="font-medium">Proveedor:</span> {proveedor?.nombre}
-            </div>
-            <div>
-              <span className="font-medium">CUIT:</span> {proveedor?.cuit || 'No informado'}
-            </div>
-            <div>
-              <span className="font-medium">Productos:</span> {productos?.length || 0}
-            </div>
+      <div className="space-y-5">
+        <div className="grid gap-2 rounded-lg border bg-muted/30 p-3 text-sm sm:grid-cols-3">
+          <div>
+            <span className="font-medium">Proveedor:</span> {proveedor?.nombre}
+          </div>
+          <div>
+            <span className="font-medium">CUIT:</span> {proveedor?.cuit || 'No informado'}
+          </div>
+          <div>
+            <span className="font-medium">Renglones:</span> {productos?.length || 0}
           </div>
         </div>
 
@@ -185,126 +182,143 @@ export function ModalConfirmacionCompraCompleto({
               <select
                 id="cuenta-origen"
                 value={cuentaSeleccionada}
-                onChange={(e) => {
-                  setCuentaSeleccionada(e.target.value);
-                  setValue('cuentaSeleccionada', e.target.value);
-                }}
-                className="mt-2 flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                onChange={(e) => setCuentaSeleccionada(e.target.value)}
+                className="mt-2 flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
                 required
               >
                 <option value="">Seleccionar cuenta...</option>
                 {cuentas.map((cuenta) => (
                   <option key={cuenta.id} value={cuenta.id}>
-                    {cuenta.nombre} - Saldo: ${Number(cuenta.saldo).toFixed(2)}
+                    {cuenta.nombre} - Saldo: {formatearMoneda(cuenta.saldo)}
                   </option>
                 ))}
               </select>
             )}
-            <FormFieldError message={formState.errors.cuentaSeleccionada?.message} />
           </div>
-
           <div>
-            <Label>Actualizar Stock</Label>
-            <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:gap-4">
-              <label className="flex items-center text-sm">
+            <Label htmlFor="fecha-compra">Fecha de la compra</Label>
+            <Input
+              id="fecha-compra"
+              type="date"
+              value={fecha}
+              max={fechaLocalISO()}
+              onChange={(e) => setFecha(e.target.value)}
+              className="mt-2 h-11"
+            />
+            <p className="mt-1 text-xs text-muted-foreground">
+              Sirve para el costo histórico en reportes. Una compra con fecha anterior no pisa el costo vigente.
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="comprobante-compra">N° de factura / remito del proveedor</Label>
+            <Input
+              id="comprobante-compra"
+              type="text"
+              value={comprobante}
+              onChange={(e) => setComprobante(e.target.value)}
+              placeholder="Opcional"
+              maxLength={50}
+              className="mt-2 h-11"
+            />
+          </div>
+          <div>
+            <Label>Stock</Label>
+            <div className="mt-2 flex flex-col gap-2 text-sm">
+              <label className="flex items-center">
                 <input
                   type="radio"
                   checked={actualizarStock}
-                  onChange={() => {
-                    setActualizarStock(true);
-                    setValue('actualizarStock', true);
-                  }}
+                  onChange={() => setActualizarStock(true)}
                   className="mr-2"
                 />
-                Sí, actualizar stock
+                Sumar la mercadería al stock
               </label>
-              <label className="flex items-center text-sm">
+              <label className="flex items-center">
                 <input
                   type="radio"
                   checked={!actualizarStock}
-                  onChange={() => {
-                    setActualizarStock(false);
-                    setValue('actualizarStock', false);
-                  }}
+                  onChange={() => setActualizarStock(false)}
                   className="mr-2"
                 />
-                No actualizar
+                No modificar el stock
               </label>
             </div>
           </div>
         </div>
+
+        {cambios.length > 0 && (
+          <div className="rounded-lg border border-blue-200 bg-blue-50/60 p-3">
+            <h3 className="mb-2 text-sm font-semibold">Cambios que esta compra hará en el catálogo</h3>
+            <ul className="space-y-1 text-sm">
+              {cambios.map((c) => (
+                <li key={c.id} className="flex flex-col sm:flex-row sm:justify-between">
+                  <span className="font-medium">{c.nombre}</span>
+                  <span className="text-muted-foreground">
+                    {c.cambiaCosto && (
+                      <>
+                        Costo {formatearMoneda(c.costoAnterior)} → <strong>{formatearMoneda(c.costoNuevo)}</strong>
+                      </>
+                    )}
+                    {c.cambiaCosto && c.cambiaPrecio && ' · '}
+                    {c.cambiaPrecio && (
+                      <>
+                        Venta {formatearMoneda(c.precioAnterior)} → <strong>{formatearMoneda(c.precioNuevo)}</strong>
+                      </>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div>
           <Label htmlFor="observaciones-compra">Observaciones</Label>
           <textarea
             id="observaciones-compra"
             value={observaciones}
-            onChange={(e) => {
-              setObservaciones(e.target.value);
-              setValue('observaciones', e.target.value);
-            }}
-            className="mt-2 flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-            placeholder="Observaciones adicionales sobre la compra..."
+            onChange={(e) => setObservaciones(e.target.value)}
+            className="mt-2 flex min-h-[64px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            placeholder="Opcional"
           />
         </div>
 
-        <div className="space-y-4">
-          <h3 className="font-semibold">Montos de Compra</h3>
-          <div>
-            <Label htmlFor="subtotal">Subtotal (sin IVA)</Label>
-            <Input
-              id="subtotal"
-              type="number"
-              value={subtotalSinIva.toFixed(2)}
-              onChange={(e) => actualizarMontos('subtotal', e.target.value)}
-              step="0.01"
-              min="0"
-              className="mt-2"
-            />
-            <FormFieldError message={formState.errors.subtotalSinIva?.message} />
-          </div>
-          <div>
-            <Label htmlFor="iva">IVA Total (21%)</Label>
-            <Input
-              id="iva"
-              type="number"
-              value={ivaTotal.toFixed(2)}
-              onChange={(e) => actualizarMontos('iva', e.target.value)}
-              step="0.01"
-              min="0"
-              className="mt-2"
-            />
-            <FormFieldError message={formState.errors.ivaTotal?.message} />
-          </div>
-          <div>
-            <Label htmlFor="total">Total (con IVA)</Label>
-            <Input
-              id="total"
-              type="number"
-              value={totalConIva.toFixed(2)}
-              onChange={(e) => actualizarMontos('total', e.target.value)}
-              step="0.01"
-              min="0"
-              className="mt-2 font-semibold"
-            />
-            <FormFieldError message={formState.errors.totalConIva?.message} />
-          </div>
-        </div>
-
         <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4">
-          <h3 className="mb-2 font-semibold text-destructive">Resumen Final (Egreso)</h3>
-          <div className="space-y-1 text-sm">
+          <h3 className="mb-2 font-semibold text-destructive">Resumen (egreso)</h3>
+          <div className="space-y-2 text-sm">
             <div className="flex justify-between">
-              <span>Subtotal:</span>
-              <span>${subtotalSinIva.toFixed(2)}</span>
+              <span>Subtotal (suma de renglones, sin IVA)</span>
+              <span>{formatearMoneda(totales.subtotal)}</span>
             </div>
-            <div className="flex justify-between">
-              <span>IVA (21%):</span>
-              <span>${ivaTotal.toFixed(2)}</span>
+            <div className="flex items-center justify-between gap-3">
+              <Label htmlFor="iva-compra" className="font-normal">
+                IVA (según alícuota de cada producto: {formatearMoneda(totales.ivaSugerido)})
+              </Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  id="iva-compra"
+                  type="text"
+                  inputMode="decimal"
+                  value={ivaTexto}
+                  placeholder={String(totales.ivaSugerido)}
+                  onChange={(e) => handleIvaChange(e.target.value)}
+                  className="h-9 w-32 text-right"
+                />
+                {totales.ivaEsManual && (
+                  <Button type="button" variant="ghost" size="sm" onClick={restablecerIva}>
+                    Restablecer
+                  </Button>
+                )}
+              </div>
             </div>
+            {totales.ivaEsManual && (
+              <p className="text-xs text-amber-700">
+                Corregiste el IVA a mano para que coincida con la factura del proveedor.
+              </p>
+            )}
             <div className="flex justify-between border-t pt-2 text-lg font-bold">
-              <span>Total a Egresar:</span>
-              <span className="text-destructive">${totalConIva.toFixed(2)}</span>
+              <span>Total a egresar</span>
+              <span className="text-destructive">{formatearMoneda(totales.total)}</span>
             </div>
           </div>
         </div>

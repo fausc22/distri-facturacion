@@ -9,6 +9,8 @@ import { LinkGuard } from '../components/OfflineGuard';
 import { useOfflineCatalog, useOfflinePedidos } from '../hooks/useOfflineCatalog';
 import { GREETING_THEME, MODULE_THEMES } from '../lib/moduleThemes';
 import { axiosAuth } from '../utils/apiClient';
+import { useGastosOffline } from '../hooks/gastos/useGastosOffline';
+import GastosPendientesPanel from '../components/gastos/GastosPendientesPanel';
 
 export default function Inicio() {
   const router = useRouter();
@@ -37,6 +39,9 @@ export default function Inicio() {
     syncPedidosPendientes,
     syncing
   } = useOfflinePedidos({ enableAutoSync: false });
+
+  // Cola de gastos del teléfono (IndexedDB), por usuario; se envía sola al abrir la app con conexión
+  const gastosOffline = useGastosOffline(empleado?.id);
 
   // ✅ CONDICIONES PARA MOSTRAR PANELES PWA (solo en modo online)
   const shouldShowCatalogPanel = isPWA && needsUpdate && !modoOffline;
@@ -310,6 +315,9 @@ export default function Inicio() {
           </div>
         </div>
       )}
+
+      {/* Gastos cargados sin conexión que todavía no llegaron al servidor (se oculta si no hay) */}
+      <GastosPendientesPanel offline={gastosOffline} className="mb-6" />
 
       {/* ✅ PANELES PWA - Solo en modo online */}
       {!estaEnModoOffline && shouldShowPWAPanels && (

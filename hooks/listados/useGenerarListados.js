@@ -51,32 +51,54 @@ export function useGenerarListados() {
     return await generarPDF(apiCall, configuracion);
   };
 
-  // Generar PDF del Reporte mensual de Fletes
-  const generarPdfReporteFletes = async (mes, anio) => {
-    if (!mes || !anio) {
-      toast.error('Debe seleccionar mes y año.');
+  // Listado de fletes entre dos meses, inclusive.
+  const generarPdfReporteFletes = async ({ mesDesde, anioDesde, mesHasta, anioHasta }) => {
+    const desde = parseInt(mesDesde, 10);
+    const anioD = parseInt(anioDesde, 10);
+    const hasta = parseInt(mesHasta, 10);
+    const anioH = parseInt(anioHasta, 10);
+
+    if (!desde || !anioD || !hasta || !anioH) {
+      toast.error('Debe seleccionar el mes de inicio y el mes de fin.');
       return false;
     }
 
-    const apiCall = () => axiosAuth({
-      url: `/listados/generarpdf-reporte-fletes`,
-      method: 'POST',
-      data: { mes, anio },
-      responseType: 'blob'
-    });
+    const indiceDesde = anioD * 12 + desde;
+    const indiceHasta = anioH * 12 + hasta;
+    if (indiceHasta < indiceDesde) {
+      toast.error('El mes final es anterior al mes inicial.');
+      return false;
+    }
+    if (indiceHasta - indiceDesde + 1 > 12) {
+      toast.error('El período no puede superar 12 meses.');
+      return false;
+    }
 
     const mesesNombres = [
       'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
       'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'
     ];
-    const mesNombre = mesesNombres[mes - 1];
+    const etiqueta = indiceDesde === indiceHasta
+      ? `${mesesNombres[desde - 1]} ${anioD}`
+      : `${mesesNombres[desde - 1]} ${anioD} a ${mesesNombres[hasta - 1]} ${anioH}`;
+
+    const apiCall = () => axiosAuth({
+      url: `/listados/generarpdf-reporte-fletes`,
+      method: 'POST',
+      data: {
+        mesDesde: desde,
+        anioDesde: anioD,
+        mesHasta: hasta,
+        anioHasta: anioH
+      },
+      responseType: 'blob'
+    });
 
     const configuracion = {
-      nombreArchivo: `Reporte_Fletes_${mesNombre}_${anio}.pdf`,
-      titulo: 'Reporte de Fletes Generado',
-      subtitulo: `Reporte de Fletes - ${mesNombre} ${anio}`,
-      mensajeExito: 'Reporte de fletes generado con éxito',
-      mensajeError: 'Error al generar el reporte de fletes'
+      nombreArchivo: `Listado_Fletes_${anioD}-${String(desde).padStart(2, '0')}_a_${anioH}-${String(hasta).padStart(2, '0')}.pdf`,
+      titulo: 'Listado de Fletes Generado',
+      subtitulo: `Listado de Fletes - ${etiqueta}`,
+      mensajeError: 'Error al generar el listado de fletes'
     };
 
     return await generarPDF(apiCall, configuracion);

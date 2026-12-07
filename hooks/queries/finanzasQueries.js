@@ -316,8 +316,13 @@ export function useRegistrarCompraMutation() {
 
 export function useRegistrarGastoMutation() {
   return useMutation({
+    // 'always': navigator.onLine no es confiable en móviles; si no hay red el POST falla rápido
+    // y el gasto pasa a la cola offline en vez de quedar "en pausa" indefinidamente.
+    networkMode: 'always',
     mutationFn: async (gastoData) => {
-      const response = await axiosAuth.post('/compras/nuevo-gasto', gastoData);
+      // timeout: una red "colgada" no debe dejar la pantalla esperando; al vencer, el gasto
+      // pasa a la cola con el mismo operacion_id (si llegó, el servidor lo reconoce).
+      const response = await axiosAuth.post('/compras/nuevo-gasto', gastoData, { timeout: 20000 });
       if (!response.data?.success) {
         throw new Error(response.data?.message || 'Error al registrar el gasto');
       }

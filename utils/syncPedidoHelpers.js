@@ -87,6 +87,10 @@ export const PROTECTED_OFFLINE_STORAGE_KEYS = [
   'vertimar_last_sync',
   'vertimar_catalog_version',
   'vertimar_modo_offline_forzado',
+  // Gastos offline: la cola vive en IndexedDB (vertimar_gastos_offline); estos son su espejo y cachés.
+  'vertimar_gastos_pendientes_count',
+  'vertimar_gastos_categorias_cache',
+  'vertimar_gastos_cuentas_cache',
   'token',
   'refreshToken',
   'empleado',

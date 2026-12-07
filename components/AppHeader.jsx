@@ -26,6 +26,7 @@ function AppHeader() {
     const alwaysAvailableRoutes = [
       '/ventas/RegistrarPedido',
       '/ventas/HistorialPedidosOffline',
+      '/compras/RegistrarGasto', // el gasto se guarda en el teléfono y se envía al volver la señal
       '/inicio',
       '/login',
       '/'
@@ -389,18 +390,15 @@ function AppHeader() {
               </motion.div>
             )}
 
-            {/* COMPRAS - Requiere online */}
+            {/* COMPRAS - Registrar Gasto funciona offline; el resto requiere conexión */}
             <motion.div className="relative" variants={menuItemVariants} whileHover="hover" whileTap="tap">
               <button 
-                onClick={() => isPWA && modoOffline ? null : toggleSubMenu('compras')} 
+                onClick={() => toggleSubMenu('compras')} 
                 className={getMenuItemStyle(true)}
-                disabled={isPWA && modoOffline}
-                title={isPWA && modoOffline ? "Requiere conexión a internet" : ""}
               >
                 COMPRAS
-                {isPWA && modoOffline && <span className="ml-1 text-xs">🔒</span>}
               </button>
-              {(!modoOffline || !isPWA) && (
+              {(
                 <motion.div
                   className="absolute top-full left-0 bg-white text-black shadow-md rounded-md p-2 mt-1 origin-top transition duration-200 ease-in-out"
                   variants={subMenuVariants}
@@ -423,7 +421,7 @@ function AppHeader() {
                     <MenuLink 
                       href="/compras/RegistrarGasto" 
                       className="block py-2 px-4 text-sm whitespace-nowrap border-b border-gray-200"
-                      requiresOnline={true}
+                      requiresOnline={false}
                     >
                       Registrar Gasto
                     </MenuLink>
@@ -694,6 +692,33 @@ function AppHeader() {
               </div>
             )}
 
+            {/* Sin conexión: el gasto se guarda en el teléfono (el resto de COMPRAS requiere conexión) */}
+            {isPWA && modoOffline && (role === 'GERENTE' || role === 'VENDEDOR') && (
+              <div className="w-full mb-2">
+                <motion.button
+                  onClick={() => toggleSubMenu('compras-offline-mobile')}
+                  className="w-full text-white py-2 focus:outline-none text-left font-bold"
+                >
+                  COMPRAS
+                </motion.button>
+                <motion.div
+                  variants={subMenuVariants}
+                  initial="closed"
+                  animate={openSubMenu === 'compras-offline-mobile' ? 'open' : 'closed'}
+                  transition={{ duration: 0.3, ease: 'easeInOut' }}
+                  className="overflow-hidden"
+                >
+                  <MenuLink
+                    href="/compras/RegistrarGasto"
+                    className="block py-2 px-4 hover:bg-blue-600 text-white"
+                    requiresOnline={false}
+                  >
+                    Registrar Gasto
+                  </MenuLink>
+                </motion.div>
+              </div>
+            )}
+
             {/* RESTO DE MENÚS MÓVILES - Solo cuando online */}
             {(!modoOffline || !isPWA) && (
               <>
@@ -769,7 +794,7 @@ function AppHeader() {
                       <MenuLink 
                         href="/compras/RegistrarGasto" 
                         className="block py-2 px-4 hover:bg-blue-600 text-white"
-                        requiresOnline={true}
+                        requiresOnline={false}
                       >
                         Registrar Gasto
                       </MenuLink>

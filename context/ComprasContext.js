@@ -11,11 +11,16 @@ export function useCompra() {
     proveedor: store.proveedor,
     productos: store.productos,
     total: store.total,
+    ivaManual: store.ivaManual,
+    setIvaManual: store.setIvaManual,
     setProveedor: store.setProveedor,
     clearProveedor: store.clearProveedor,
     addProducto: store.addProducto,
     removeProducto: store.removeProducto,
+    updateLinea: store.updateLinea,
     updateCantidad: store.updateCantidad,
+    aplicarReferencias: store.aplicarReferencias,
+    restaurarBorrador: store.restaurarBorrador,
     clearCompra: store.clearCompra,
   };
 }

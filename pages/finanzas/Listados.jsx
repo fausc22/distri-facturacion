@@ -3,6 +3,7 @@ import Head from 'next/head';
 import useAuth from '../../hooks/useAuth';
 import { ControlStockProvider } from '../../context/ControlStockContext';
 import LibroIvaVentas from '../../components/listados/LibroIvaVentas';
+import ReporteFletes from '../../components/listados/ReporteFletes';
 import ListaPrecios from '../../components/listados/ListaPrecios';
 import ControlStock from '../../components/listados/ControlStock';
 import ListadoVendedores from '../../components/listados/ListadoVendedores';
@@ -17,11 +18,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { FileText, ClipboardList, Package, Users, Receipt } from 'lucide-react';
+import { FileText, Truck, ClipboardList, Package, Users, Receipt } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const TABS = [
   { id: 'libro-iva', name: 'Libro IVA Ventas', icon: FileText, soloGerente: true },
+  { id: 'fletes', name: 'Listado de Fletes', icon: Truck, soloGerente: true },
   { id: 'lista-precios', name: 'Lista de Precios', icon: ClipboardList, soloGerente: false },
   { id: 'control-stock', name: 'Control de Stock', icon: Package, soloGerente: false },
   { id: 'listado-vendedores', name: 'Listado Vendedores', icon: Users, soloGerente: true },
@@ -101,6 +103,7 @@ function ListadosContent({ esGerente }) {
 
           <div className="transition-all duration-300">
             {esGerente && tabMostrada === 'libro-iva' && <LibroIvaVentas />}
+            {esGerente && tabMostrada === 'fletes' && <ReporteFletes />}
             {tabMostrada === 'lista-precios' && <ListaPrecios />}
             {tabMostrada === 'control-stock' && <ControlStock />}
             {esGerente && tabMostrada === 'listado-vendedores' && <ListadoVendedores />}

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { parseMontoGasto } from '@/utils/gastoHelpers';
 
 const initialFormData = {
   descripcion: '',
@@ -37,12 +38,9 @@ const formatMonto = (value) => {
   return '';
 };
 
-const getMontoNumerico = (monto) => {
-  if (!monto) return 0;
-  const cleanValue = monto.replace(/\./g, '').replace(',', '.');
-  const numericValue = parseFloat(cleanValue);
-  return Number.isNaN(numericValue) ? 0 : numericValue;
-};
+// El monto se guarda tal cual lo escribe el usuario ("12.500,50", "12500.5"...);
+// parseMontoGasto es la única interpretación, igual para validar y para enviar.
+const getMontoNumerico = (monto) => parseMontoGasto(monto);
 
 export const useGastosUIStore = create((set, get) => ({
   formData: { ...initialFormData },
@@ -147,7 +145,8 @@ export const useGastosUIStore = create((set, get) => ({
   handleInputChange: (e) => {
     const { name, value } = e.target;
     if (name === 'monto') {
-      get().setField(name, value === '' ? '' : formatMonto(value));
+      // Solo dígitos y separadores; sin máscara que desplace la coma mientras se escribe.
+      get().setField(name, String(value).replace(/[^\d.,]/g, ''));
     } else {
       get().setField(name, value);
     }
@@ -190,8 +189,7 @@ export const useGastosUIStore = create((set, get) => ({
 
   setMontoDesdeNumero: (numero) => {
     if (typeof numero === 'number' && numero >= 0) {
-      const centavos = Math.round(numero * 100);
-      get().setField('monto', formatMonto(centavos.toString()));
+      get().setField('monto', numero.toFixed(2).replace('.', ','));
     }
   },
 }));

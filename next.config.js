@@ -74,6 +74,7 @@ const withPWA = require('next-pwa')({
           '/login',
           '/ventas/RegistrarPedido',
           '/ventas/HistorialPedidosOffline',
+          '/compras/RegistrarGasto',
         ].includes(normalized);
       },
       handler: 'StaleWhileRevalidate',
