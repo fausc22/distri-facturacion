@@ -60,12 +60,23 @@ export function useGenerarListados() {
       return false;
     }
 
-    const apiCall = () => axiosAuth({
-      url: `/listados/generarpdf-reporte-fletes`,
-      method: 'POST',
-      data: solicitud.data,
-      responseType: 'blob'
-    });
+    const apiCall = async () => {
+      const response = await axiosAuth({
+        url: `/listados/generarpdf-reporte-fletes`,
+        method: 'POST',
+        data: solicitud.data,
+        responseType: 'blob'
+      });
+
+      // Un servidor sin la versión nueva solo emite el primer mes: no se entrega ese PDF como si fuera el pedido.
+      if (solicitud.multiple && !response.headers?.['x-listado-fletes-version']) {
+        const mensaje = 'El servidor todavía no tiene la versión nueva del listado de fletes (puede estar terminando de desplegarse). Esperá unos minutos y volvé a intentar, o emití un mes a la vez.';
+        const error = new Error(mensaje);
+        error.response = { data: new Blob([JSON.stringify({ error: mensaje })], { type: 'application/json' }) };
+        throw error;
+      }
+      return response;
+    };
 
     const configuracion = {
       nombreArchivo: solicitud.nombreArchivo,

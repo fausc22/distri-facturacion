@@ -42,8 +42,10 @@ export function descripcionPeriodoFletes({ anio, mesDesde, mesHasta }) {
 }
 
 /**
- * Valida y arma lo que se envía al servidor. El cuerpo no lleva `mes`/`anio` a propósito:
- * un servidor viejo debe fallar con un error claro, no devolver solo el primer mes.
+ * Valida y arma lo que se envía al servidor.
+ * `mes`/`anio` (primer mes) los lee un servidor viejo, que solo sabe emitir un mes: con un solo mes
+ * funciona igual que siempre. El servidor nuevo usa el rango. Con más de un mes, la pantalla exige
+ * que el servidor confirme la versión nueva (`multiple`) para no entregar solo el primer mes.
  */
 export function armarSolicitudFletes({ anio, mesDesde, mesHasta }) {
   const a = entero(anio);
@@ -59,7 +61,8 @@ export function armarSolicitudFletes({ anio, mesDesde, mesHasta }) {
 
   const mm = (n) => String(n).padStart(2, '0');
   return {
-    data: { anioDesde: a, mesDesde: desde, anioHasta: a, mesHasta: hasta },
+    data: { mes: desde, anio: a, anioDesde: a, mesDesde: desde, anioHasta: a, mesHasta: hasta },
+    multiple: hasta > desde,
     etiqueta: descripcionPeriodoFletes({ anio: a, mesDesde: desde, mesHasta: hasta }),
     nombreArchivo: desde === hasta
       ? `Listado_Fletes_${a}-${mm(desde)}.pdf`

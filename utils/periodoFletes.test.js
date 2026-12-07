@@ -29,17 +29,20 @@ const {
 const rango = armarSolicitudFletes({ anio: '2026', mesDesde: '9', mesHasta: '11' });
 assert.deepStrictEqual(
   JSON.parse(JSON.stringify(rango.data)),
-  { anioDesde: 2026, mesDesde: 9, anioHasta: 2026, mesHasta: 11 }
+  { mes: 9, anio: 2026, anioDesde: 2026, mesDesde: 9, anioHasta: 2026, mesHasta: 11 }
 );
+assert.strictEqual(rango.multiple, true);
 assert.strictEqual(rango.etiqueta, 'Septiembre a Noviembre 2026');
 assert.strictEqual(rango.nombreArchivo, 'Listado_Fletes_2026-09_a_2026-11.pdf');
-assert.ok(!('mes' in rango.data) && !('anio' in rango.data), 'no se envían mes/anio sueltos');
 
 // Mismo mes desde y hasta: solo ese mes
 const unMes = armarSolicitudFletes({ anio: '2026', mesDesde: '10', mesHasta: '10' });
 assert.strictEqual(unMes.etiqueta, 'Solo Octubre 2026');
 assert.strictEqual(unMes.nombreArchivo, 'Listado_Fletes_2026-10.pdf');
 assert.strictEqual(unMes.data.mesDesde, unMes.data.mesHasta);
+assert.strictEqual(unMes.multiple, false);
+assert.strictEqual(unMes.data.mes, 10);
+assert.strictEqual(unMes.data.anio, 2026);
 
 // Errores
 assert.ok(armarSolicitudFletes({ anio: '', mesDesde: '9', mesHasta: '11' }).error);
