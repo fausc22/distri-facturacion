@@ -173,6 +173,10 @@ export default function EnviarComprobanteSheet({
           <p className="text-sm text-gray-500 py-6 text-center">Preparando…</p>
         )}
 
+        {!loading && !preview && (
+          <p className="text-sm text-gray-500 py-6 text-center">No se pudo preparar el envío.</p>
+        )}
+
         {!loading && preview && (
           <>
             <p className="text-sm text-gray-600 mb-3">

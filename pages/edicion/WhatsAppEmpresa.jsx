@@ -150,7 +150,7 @@ export default function WhatsAppEmpresaPage() {
             <ol className="text-left text-sm text-green-900 mt-4 space-y-1 list-decimal list-inside">
               <li>En el teléfono: WhatsApp → Ajustes → Dispositivos vinculados</li>
               <li>Vincular dispositivo → Vincular con número de teléfono</li>
-              <li>Tipeá este código (vence en ~1 minuto)</li>
+              <li>Tipeá este código antes de que se venza</li>
             </ol>
           </div>
         )}
