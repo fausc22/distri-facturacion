@@ -44,7 +44,8 @@ export function usePeriodoReportes() {
 
   const aniosDisponibles = useMemo(() => {
     const arr = [];
-    for (let y = anioActual; y >= anioActual - 5; y--) arr.push(y);
+    // Incluye los dos años siguientes (2027 y 2028 mientras corre 2026).
+    for (let y = anioActual + 2; y >= anioActual - 5; y--) arr.push(y);
     return arr;
   }, [anioActual]);
 

@@ -23,9 +23,16 @@ export const MESES = [
   { value: '12', label: 'Diciembre' },
 ];
 
-export function getAniosOptions(cantidad = 5) {
+/** Años hacia adelante, además del año en curso (2027 y 2028 mientras corre 2026). */
+const ANIOS_FUTUROS = 2;
+
+export function getAniosOptions(cantidad = 5, futuros = ANIOS_FUTUROS) {
   const anioActual = new Date().getFullYear();
-  return Array.from({ length: cantidad }, (_, i) => String(anioActual - i));
+  const hasta = anioActual + futuros;
+  const desde = anioActual - Math.max(cantidad - 1, 0);
+  const anios = [];
+  for (let y = hasta; y >= desde; y -= 1) anios.push(String(y));
+  return anios;
 }
 
 /**
